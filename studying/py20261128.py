@@ -1,15 +1,17 @@
 import numpy as np
-import copy
 
-a = np.arange(18)
-print(a)
-arr_2d = a.reshape(6,3)
-print(arr_2d)
-arr_t = arr_2d.T
-print(arr_t)
-arr_resized = np.resize(arr_t, (6,4))
-print(arr_resized)
-b = arr_resized.copy()
-print(b)
-b.resize(7,4,refcheck=False)
-print(b)
+arr = np.arange(12)
+arr.resize(3,4)
+print(arr)
+print(arr[1,2])
+print(arr[1:3,1:3])
+arr1 = np.arange(1,31,2)
+print(arr1)
+print(arr1.size)
+arr2 = arr1.reshape(3,5)
+print(arr2)
+arr2_t = arr2.T
+print(arr2_t)
+arr2_flat = arr2_t.flatten()
+print(arr2_flat)
+print(arr2_t.ndim)
