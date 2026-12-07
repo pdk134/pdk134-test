@@ -54,18 +54,5 @@ Page({
   toggleFaq: function (e) {
     var idx = Number(e.currentTarget.dataset.idx);
     this.setData({ activeIndex: this.data.activeIndex === idx ? -1 : idx });
-  },
-
-  copyInfo: function () {
-    var sys = {};
-    try { sys = wx.getSystemInfoSync() || {}; } catch (e) {}
-    var lines = [
-      CFG.APP_NAME + ' v' + this.data.version,
-      '微信 ' + (sys.version || '未知') + ' · 基础库 ' + (sys.SDKVersion || '未知'),
-      '系统 ' + (sys.system || '未知'),
-      '云开发 ' + (getApp().globalData.cloudReady ? '已就绪' : '离线')
-    ];
-    wx.setClipboardData({ data: lines.join('\n') });
-    wx.showToast({ title: '已复制，可粘贴到反馈中', icon: 'none', duration: 1800 });
   }
 });

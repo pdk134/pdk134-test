@@ -76,10 +76,6 @@ Page({
     wx.navigateTo({ url: '/pages/about/about' });
   },
 
-  sendTestRemind: function () {
-    Remind.sendTest();
-  },
-
   toggleRemind: function () {
     var next = !this.data.remindEnabled;
     Remind.setEnabled(next);

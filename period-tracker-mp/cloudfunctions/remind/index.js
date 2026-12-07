@@ -12,7 +12,6 @@ const LOG_COLLECTION = 'remind_log';   // 每次运行的发送记录，排查�
 const LOG_KEEP_DAYS = 90;             // 日志保留天数，更早的自动清理
 // 每天 8:00 扫描的天数偏移：0 = 今天到期，1 = 明天到期。只处理「没设具体时间」的任务。
 const REMIND_DAYS = [0, 1];
-const DAYS_BEFORE = 1;                 // 仅测试模式使用：测试文案里的目标日 = 明天
 const REMIND_HOUR = 8;                 // 每日汇总的整点；也是 time 字段缺时间时的兜底显示
 const PAGE = 'pages/list/list';       // 点通知打开清单页
 // 开发阶段先用 developer，未发布正式版时也能下发；小程序发布后改回 formal
@@ -287,34 +286,6 @@ async function sendOnce(openid, target, baseValues, timeHM) {
  * 在云开发控制台传 { "dryRun": true } 只扫描不发送；{ "forceDaily": true } 强制跑一次汇总。
  */
 exports.main = async (event) => {
-  // 测试模式：从小程序端调用（带云调用上下文），直接给当前用户发一条，不依赖定时扫描
-  if (event && event.test) {
-    var testOpenid = cloud.getWXContext().OPENID;
-    if (!testOpenid) {
-      return { ok: false, reason: '请从小程序端调用；云开发控制台测试拿不到用户 openid' };
-    }
-    var testTarget = fmtISO(beijingDate(DAYS_BEFORE));
-    var testResult = await sendOnce(testOpenid, testTarget, {
-      tip: clipThing('测试提醒：收到说明时间与内容都对')
-    });
-    var testLogError = await writeLog({
-      type: 'test',
-      openid: testOpenid,
-      target: testTarget,
-      ok: testResult.ok,
-      reason: testResult.ok ? '' : String(testResult.reason || ''),
-      fields: testResult.fields || null
-    });
-    return {
-      ok: testResult.ok,
-      reason: testResult.reason || '',
-      fields: testResult.fields || null,
-      target: testTarget,
-      openid: testOpenid,
-      logError: testLogError
-    };
-  }
-
   var now = beijingDate(0);
   var minute = beijingMinute(now);
   var dry = !!(event && event.dryRun);

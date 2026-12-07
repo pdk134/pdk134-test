@@ -98,67 +98,10 @@ function status() {
   };
 }
 
-/** 「我的」页测试入口：点击授权后从小程序端触发云函数，立即给自己发一条 */
-function sendTest() {
-  if (!wx.requestSubscribeMessage || !wx.cloud || !wx.cloud.callFunction) {
-    wx.showToast({ title: '当前环境不支持订阅消息', icon: 'none', duration: 1500 });
-    return;
-  }
-  wx.requestSubscribeMessage({
-    tmplIds: [CFG.REMIND_TMPL_ID],
-    success: function (res) {
-      var r = res && res[CFG.REMIND_TMPL_ID];
-      if (r !== 'accept') {
-        if (r === 'ban') {
-          var sb = readState();
-          sb.blocked = true;
-          writeState(sb);
-        }
-        wx.showToast({ title: '需要先允许订阅', icon: 'none', duration: 1500 });
-        return;
-      }
-      var s = readState();
-      s.accepted = (s.accepted || 0) + 1;
-      s.blocked = false;
-      writeState(s);
-
-      wx.showLoading({ title: '发送中' });
-      wx.cloud.callFunction({ name: 'remind', data: { test: true } })
-        .then(function (r2) {
-          wx.hideLoading();
-          var out = (r2 && r2.result) || {};
-          var content = out.ok ? '去微信「服务通知」查看' : String(out.reason || '请查看云函数日志');
-          if (out.logError) {
-            content += '\n\n日志未写入：' + out.logError +
-              '\n在云开发控制台新建集合 remind_log 即可记录每次发送结果';
-          }
-          wx.showModal({
-            title: out.ok ? '发送成功' : '发送失败',
-            content: content,
-            showCancel: false
-          });
-        })
-        .catch(function (e) {
-          wx.hideLoading();
-          wx.showModal({
-            title: '调用失败',
-            content: String((e && e.message) || e),
-            showCancel: false
-          });
-        });
-    },
-    fail: function (e) {
-      console.warn('[remind] 测试授权失败', e);
-      wx.showToast({ title: '订阅授权失败', icon: 'none', duration: 1500 });
-    }
-  });
-}
-
 module.exports = {
   enabled: enabled,
   setEnabled: setEnabled,
   ensureAuth: ensureAuth,
   requestAuth: requestAuth,
-  status: status,
-  sendTest: sendTest
+  status: status
 };
