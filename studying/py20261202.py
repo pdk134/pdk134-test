@@ -18,8 +18,15 @@ def call_api(usr_prompt,system_prompt):
     messages_list=[]
     system_message = {"role": "system", "content": f"{system_prompt}"}
     messages_list.append(system_message)
+    try:
+        api_key = os.environ.get('DEEPSEEK_API_KEY') 
+        if api_key is None:
+            raise Exception("DEEPSEEK_API_KEY is not set")
+            exit(1)
+    except Exception as e:
+        print(e)
     client = OpenAI(
-        api_key=os.environ.get('DEEPSEEK_API_KEY'),
+        api_key=api_key,
         base_url="https://api.deepseek.com",
     )
     user_message={"role": "user", "content": f"{usr_prompt}"}
@@ -77,3 +84,6 @@ if __name__ == "__main__":
         content = call_api(user_prompt,system_prompt)
         print(f"文本：{user_prompt}")
         print(f"标签：{content}")
+
+
+
