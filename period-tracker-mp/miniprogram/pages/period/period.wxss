@@ -23,8 +23,6 @@
 .cal-cell.is-period { background: #f7c9d3; }
 .cal-cell.is-ongoing { background: transparent; border: 2rpx dashed #e79aab; }
 .cal-cell.is-predicted { background: #fde8ec; }
-.cal-cell.is-fertile { background: #e9f1fb; }
-.cal-cell.is-ovulation { background: #e5dcf7; }
 .cal-cell.today .cal-num { color: var(--primary); font-weight: 700; }
 .cal-cell.selected { border: 2rpx solid var(--primary); background: var(--primary); }
 .cal-cell.selected .cal-num { color: #fff; }
@@ -40,8 +38,6 @@
 .lg-box.is-period { background: #f7c9d3; }
 .lg-box.is-ongoing { background: #fff; border: 2rpx dashed #e79aab; }
 .lg-box.is-predicted { background: #fde8ec; }
-.lg-box.is-fertile { background: #e9f1fb; }
-.lg-box.is-ovulation { background: #e5dcf7; }
 .tip { margin-top: 16rpx; font-size: 22rpx; color: var(--text-secondary); }
 
 /* ===== 记录页 ===== */
@@ -119,16 +115,11 @@
 .theme-dark .cal-cell.is-period { background: #6b3040; }
 .theme-dark .cal-cell.is-ongoing { border-color: #b76b7f; }
 .theme-dark .cal-cell.is-predicted { background: #432a33; }
-.theme-dark .cal-cell.is-fertile { background: #26364a; }
-.theme-dark .cal-cell.is-ovulation { background: #342c4a; }
 .theme-dark .period-toggle.on { background: #6b3040; border-color: #b76b7f; color: #ffd9e1; }
 /* 选中态优先级要压过各种经期/预测背景（含深色模式） */
 .theme-dark .cal-cell.selected,
 .theme-dark .cal-cell.is-period.selected,
-.theme-dark .cal-cell.is-predicted.selected,
-.theme-dark .cal-cell.is-fertile.selected { background: var(--primary); border-color: var(--primary); }
+.theme-dark .cal-cell.is-predicted.selected { background: var(--primary); border-color: var(--primary); }
 .cal-cell.is-period.selected,
-.cal-cell.is-predicted.selected,
-.cal-cell.is-fertile.selected,
-.cal-cell.is-ovulation.selected { background: var(--primary); }
+.cal-cell.is-predicted.selected { background: var(--primary); }
 .cal-cell.selected .cal-num { color: #fff; }

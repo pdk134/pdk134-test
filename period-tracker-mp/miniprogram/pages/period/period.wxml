@@ -37,8 +37,6 @@
         <view class="legend-item"><view class="lg-box is-period"></view>经期</view>
         <view class="legend-item"><view class="lg-box is-ongoing"></view>延续预测</view>
         <view class="legend-item"><view class="lg-box is-predicted"></view>下次预测</view>
-        <view class="legend-item"><view class="lg-box is-fertile"></view>易孕期</view>
-        <view class="legend-item"><view class="lg-box is-ovulation"></view>排卵日</view>
       </view>
       <view class="tip">点日历里的某一天，就在下方标记经期、记录症状心情</view>
     </view>
@@ -46,7 +44,6 @@
     <!-- ========== 当天操作（跟着选中的日期走） ========== -->
     <view class="card day-panel">
       <view class="period-toggle {{isPeriod ? 'on' : ''}}" bindtap="togglePeriod">{{periodBtnText}}</view>
-      <view wx:if="{{showEndBtn}}" class="period-end {{endClosed ? 'closed' : ''}}" bindtap="toggleEnd">{{endBtnText}}</view>
 
       <view class="section-title">症状</view>
       <view class="chip-grid">

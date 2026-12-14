@@ -19,7 +19,6 @@ var BASE_KEY = CFG.PERIOD_STORAGE_PREFIX;
 /* ---------------- 常量 ---------------- */
 var DEFAULT_CYCLE = 28;
 var DEFAULT_PERIOD = 7;
-var LUTEAL_PHASE = 14;
 var PERIOD_LEN_MIN = 2;
 var PERIOD_LEN_MAX = 10;
 var PERIOD_LEN_CONFIRMED = 3;
@@ -247,6 +246,56 @@ function findPeriodOf(dateStr, periods, ongoing) {
   if (o) return { start: o.start, end: fmt(o.endDate), predicted: true };
   return null;
 }
+/** 最近一段「还没点结束」的经期（按开始日从新到旧找）；没有则 null */
+function getOpenPeriod() {
+  var periods = getPeriods();
+  for (var i = periods.length - 1; i >= 0; i--) {
+    if (!isClosed(periods[i].start)) return periods[i];
+  }
+  return null;
+}
+/**
+ * 单按钮逻辑：
+ *   没有未结束的经期 → 把选中日标为「开始」；
+ *   已有未结束的经期 → 把开始日到选中日之间补成经期并「结束」。
+ * 返回 { type: 'start' | 'end' | 'invalid' }
+ */
+function confirmPeriod(dateStr) {
+  load();
+  var open = getOpenPeriod();
+  if (!open) {
+    state.days[dateStr] = { period: true, t: nowMs() };
+    touch();
+    return { type: 'start', start: dateStr };
+  }
+  var d = parseDate(open.start), end = parseDate(dateStr);
+  if (end < d) return { type: 'invalid', start: open.start };
+  var t = nowMs();
+  for (; d <= end; d = addDays(d, 1)) {
+    state.days[fmt(d)] = { period: true, t: t };
+  }
+  state.closed[open.start] = { closed: true, t: t };
+  touch();
+  return { type: 'end', start: open.start, end: dateStr };
+}
+/** 删除选中日所在的那一整段经期（含开始日的结束标记），返回删除范围或 null */
+function removePeriodSegment(dateStr) {
+  load();
+  var periods = getPeriods();
+  var d = parseDate(dateStr);
+  var target = null;
+  for (var i = 0; i < periods.length; i++) {
+    if (d >= parseDate(periods[i].start) && d <= parseDate(periods[i].end)) { target = periods[i]; break; }
+  }
+  if (!target) return null;
+  var cur = parseDate(target.start), end = parseDate(target.end), t = nowMs();
+  for (; cur <= end; cur = addDays(cur, 1)) {
+    state.days[fmt(cur)] = { period: false, t: t };
+  }
+  state.closed[target.start] = { closed: false, t: t };
+  touch();
+  return { start: target.start, end: target.end };
+}
 function getAvgCycle(periods) {
   if (periods.length < 2) return DEFAULT_CYCLE;
   var gaps = [];
@@ -276,10 +325,7 @@ function getPrediction(periods) {
   var nextStart = addDays(lastStart, avgCycle);
   return {
     avgCycle: avgCycle, avgPeriodLen: avgPeriodLen,
-    nextStart: nextStart, nextEnd: addDays(nextStart, avgPeriodLen - 1),
-    ovulation: addDays(nextStart, -LUTEAL_PHASE),
-    fertileStart: addDays(nextStart, -LUTEAL_PHASE - 5),
-    fertileEnd: addDays(nextStart, -LUTEAL_PHASE + 1)
+    nextStart: nextStart, nextEnd: addDays(nextStart, avgPeriodLen - 1)
   };
 }
 function isInRange(d, a, b) { return d >= a && d <= b; }
@@ -385,7 +431,7 @@ load();
 module.exports = {
   // 常量
   SYMPTOMS: SYMPTOMS, MOODS: MOODS,
-  DEFAULT_CYCLE: DEFAULT_CYCLE, DEFAULT_PERIOD: DEFAULT_PERIOD, LUTEAL_PHASE: LUTEAL_PHASE,
+  DEFAULT_CYCLE: DEFAULT_CYCLE, DEFAULT_PERIOD: DEFAULT_PERIOD,
   // 日期
   fmt: fmt, parseDate: parseDate, addDays: addDays, diffDays: diffDays,
   today: today, todayStr: todayStr, fmtCN: fmtCN, fmtShort: fmtShort,
@@ -399,7 +445,8 @@ module.exports = {
   // 计算
   getPeriods: getPeriods, getOngoingPeriods: getOngoingPeriods, getAvgCycle: getAvgCycle,
   getAvgPeriodLen: getAvgPeriodLen, getPrediction: getPrediction, findOngoing: findOngoing,
-  findPeriodOf: findPeriodOf, isInRange: isInRange, analyzeCycle: analyzeCycle,
+  findPeriodOf: findPeriodOf, getOpenPeriod: getOpenPeriod, confirmPeriod: confirmPeriod,
+  removePeriodSegment: removePeriodSegment, isInRange: isInRange, analyzeCycle: analyzeCycle,
   // 同步
   toRow: toRow, mergeRemote: mergeRemote, isDirty: isDirty,
   markSynced: markSynced, markDirty: markDirty

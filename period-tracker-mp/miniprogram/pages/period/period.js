@@ -22,7 +22,6 @@ Page({
 
     // 记录
     isPeriod: false, periodBtnText: '',
-    showEndBtn: false, endBtnText: '', endClosed: false,
     symptoms: [], moods: [], note: '',
     savedHint: false,
 
@@ -99,9 +98,7 @@ Page({
       if (Store.isPeriodDay(s)) cls.push('is-period');
       else if (Store.findOngoing(dateObj, ongoing)) cls.push('is-ongoing');
       else if (pred) {
-        if (s === Store.fmt(pred.ovulation)) cls.push('is-ovulation');
-        else if (Store.isInRange(dateObj, pred.nextStart, pred.nextEnd)) cls.push('is-predicted');
-        else if (Store.isInRange(dateObj, pred.fertileStart, pred.fertileEnd)) cls.push('is-fertile');
+        if (Store.isInRange(dateObj, pred.nextStart, pred.nextEnd)) cls.push('is-predicted');
       }
       days.push({ num: d, date: s, cls: cls.join(' '), dot: Store.hasLog(s) });
     }
@@ -153,7 +150,7 @@ Page({
 
   /* ---------------- 状态卡 ---------------- */
   renderStatus: function () {
-    var periods = Store.getPeriods(), t = Store.today(), tStr = Store.fmt(t);
+    var periods = Store.getPeriods(), t = Store.today();
     if (!periods.length) {
       this.setData({ statusMain: '👋 欢迎使用', statusSub: '还没有经期记录，点日历里的日期把经期标记上吧～', statusTag: '' });
       return;
@@ -184,10 +181,6 @@ Page({
       else if (untilNext === 0) main = '预计今天来经期';
       else main = '经期可能推迟 ' + (-untilNext) + ' 天';
       sub = '当前为周期第 ' + cycleDay + ' 天（周期约 ' + pred.avgCycle + ' 天）';
-      if (Store.fmt(pred.ovulation) === tStr) tag = '排卵日';
-      else if (Store.isInRange(t, pred.fertileStart, pred.fertileEnd)) tag = '易孕期';
-      else if (t < pred.ovulation) tag = '卵泡期';
-      else tag = '黄体期';
     }
     this.setData({ statusMain: main, statusSub: sub, statusTag: tag });
   },
@@ -195,22 +188,16 @@ Page({
   /* ---------------- 当天操作卡 ---------------- */
   renderLog: function () {
     var sel = this.data.selectedDate || Store.todayStr();
-    var d = Store.parseDate(sel);
 
     var isPeriod = Store.isPeriodDay(sel);
-    var periods = Store.getPeriods();
-    var pred = Store.getPrediction(periods);
-    var ongoing = Store.getOngoingPeriods(periods, pred ? pred.avgPeriodLen : Store.DEFAULT_PERIOD);
-    var inOngoing = !isPeriod && !!Store.findOngoing(d, ongoing);
-    var cur = Store.findPeriodOf(sel, periods, ongoing);
-    var closed = !!(cur && Store.isClosed(cur.start));
+    var open = Store.getOpenPeriod();
 
-    var btnText = isPeriod ? '🩸 已确认：这一天是经期（点击取消）'
-      : (inOngoing ? '🩸 这一天在经期内，点击确认为经期' : '🩸 标记这一天为经期');
-
-    var showEnd = !!cur, endText = '';
-    if (cur && !closed) endText = '🛑 经期到此结束（' + Store.fmtShort(d) + '）';
-    else if (cur && closed) endText = '✅ 经期已结束于 ' + Store.fmtShort(Store.parseDate(cur.end)) + '（点击恢复延续预测）';
+    // 单按钮：根据当前状态决定动作
+    var btnText;
+    if (open && sel === open.start) btnText = '↩️ 取消这次开始';
+    else if (open) btnText = '🛑 确认今天经期结束';
+    else if (isPeriod) btnText = '🗑️ 删除这段经期';
+    else btnText = '🩸 确认今天为经期';
 
     var log = Store.getLog(sel);
     var symptoms = Store.SYMPTOMS.map(function (s) {
@@ -223,17 +210,37 @@ Page({
     this._noteDraft = log.note || '';
     this.setData({
       isPeriod: isPeriod, periodBtnText: btnText,
-      showEndBtn: showEnd, endBtnText: endText, endClosed: closed,
       symptoms: symptoms, moods: moods, note: log.note || ''
     });
   },
 
   togglePeriod: function () {
-    Store.togglePeriod(this.data.selectedDate);
-    this.afterChange();
-  },
-  toggleEnd: function () {
-    Store.toggleEndPeriod(this.data.selectedDate);
+    var sel = this.data.selectedDate;
+    var open = Store.getOpenPeriod();
+    var isPeriod = Store.isPeriodDay(sel);
+    var cancelOpen = !!(open && sel === open.start);
+    var removeClosed = !!( !open && isPeriod );
+
+    if (cancelOpen || removeClosed) {
+      var seg = cancelOpen ? open : Store.findPeriodOf(sel, Store.getPeriods(), []);
+      var label = cancelOpen ? '取消这次经期开始' : '删除这段经期';
+      var range = seg ? (Store.fmtShort(Store.parseDate(seg.start)) + ' ~ ' + Store.fmtShort(Store.parseDate(seg.end))) : sel;
+      var self = this;
+      wx.showModal({
+        title: label + '？',
+        content: range + ' 的记录会被移除，之后可以重新记录。',
+        success: function (r) {
+          if (r.confirm) { Store.removePeriodSegment(sel); self.afterChange(); }
+        }
+      });
+      return;
+    }
+
+    var res = Store.confirmPeriod(sel);
+    if (res && res.type === 'invalid') {
+      wx.showToast({ title: '结束日期需晚于开始日期', icon: 'none', duration: 1500 });
+      return;
+    }
     this.afterChange();
   },
   toggleSymptom: function (e) {
@@ -303,7 +310,7 @@ Page({
       var countText = untilNext > 0 ? '约 ' + untilNext + ' 天后'
         : (untilNext === 0 ? '预计就是今天' : '已推迟约 ' + (-untilNext) + ' 天');
       nextDate = Store.fmtCN(pred.nextStart);
-      nextSub = countText + ' · 预计持续 ' + pred.avgPeriodLen + ' 天 · 排卵日约 ' + Store.fmtShort(pred.ovulation);
+      nextSub = countText + ' · 预计持续 ' + pred.avgPeriodLen + ' 天';
     }
 
     // 近 6 次周期柱状图
