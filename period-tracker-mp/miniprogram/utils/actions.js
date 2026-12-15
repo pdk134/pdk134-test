@@ -10,12 +10,22 @@ function fmtCN(dateStr) {
   var p = String(dateStr).split('-');
   return Number(p[1]) + '月' + Number(p[2]) + '日';
 }
+/** completed_at 是 ISO 时间，转成本地「M月D日」 */
+function fmtCompleted(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
 
 /** 把 store 的任务转成模板能直接渲染的 view model */
 function vm(t) {
   var today = Store.todayStr();
   var tags = [];
   if (Store.isOverdue(t)) tags.push({ text: '逾期', type: 'overdue' });
+  if (t.status === 'done' && t.completed_at) {
+    var doneLabel = fmtCompleted(t.completed_at);
+    if (doneLabel) tags.push({ text: '完成 ' + doneLabel, type: 'done' });
+  }
   var bits = [];
   if (t.original_due_date && t.original_due_date !== t.due_date) {
     bits.push('原定 ' + fmtCN(t.original_due_date));

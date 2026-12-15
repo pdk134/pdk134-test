@@ -249,8 +249,10 @@
   background: var(--card); border: 1rpx solid var(--border);
   border-radius: 24rpx; padding: 20rpx 24rpx; margin-bottom: 20rpx;
 }
-.group-head { display: flex; justify-content: space-between; font-size: 28rpx; font-weight: 600; margin-bottom: 8rpx; }
+.group-head { display: flex; align-items: center; justify-content: space-between; font-size: 28rpx; font-weight: 600; margin-bottom: 8rpx; }
+.group-head-right { display: flex; align-items: center; }
 .group-count { color: var(--text-secondary); font-weight: 400; font-size: 24rpx; }
+.group-caret { font-size: 24rpx; color: var(--text-secondary); margin-left: 10rpx; }
 .expand-btn {
   margin-top: 12rpx; width: 100%; text-align: center; font-size: 24rpx;
   color: var(--primary); background: transparent; padding: 12rpx 0;

@@ -15,7 +15,7 @@ Page(Object.assign({
   data: {
     theme: 'light',
     statTodo: 0, statDone: 0, statRate: '–', headerSub: '',
-    groups: [], doneCollapsed: true,
+    groups: [], collapsedGroups: { done: true },
     swipeOpenPath: '', deferForId: '', deferDays: 1,
     editorVisible: false, editorTask: null, editorDate: '', selectedDate: ''
   },
@@ -58,17 +58,18 @@ Page(Object.assign({
       var list = g[def.key];
       if (!list.length) return;
       var gi = groups.length;
-      var collapsed = def.key === 'done' && self.data.doneCollapsed && list.length > 3;
+      var collapsible = list.length > 3;
+      var collapsed = collapsible && !!self.data.collapsedGroups[def.key];
       groups.push({
         key: def.key, label: def.label, count: list.length,
+        collapsible: collapsible, collapsed: collapsed,
         tasks: (collapsed ? list.slice(0, 3) : list).map(function (t, ti) {
           var v = Actions.vm(t);
           v.x = 0;
           v.moving = false;
           v.path = 'groups[' + gi + '].tasks[' + ti + '].x';
           return v;
-        }),
-        collapsed: collapsed
+        })
       });
     });
 
@@ -94,9 +95,19 @@ Page(Object.assign({
   },
 
   toggleGroup: function (e) {
-    if (e.currentTarget.dataset.group !== 'done') return;
-    this.setData({ doneCollapsed: !this.data.doneCollapsed });
+    var key = e.currentTarget.dataset.group;
+    if (!key) return;
+    var map = Object.assign({}, this.data.collapsedGroups);
+    map[key] = !map[key];
+    this.setData({ collapsedGroups: map });
     this.refresh();
   },
-  expandDone: function () { this.setData({ doneCollapsed: false }); this.refresh(); }
+  expandGroup: function (e) {
+    var key = e.currentTarget.dataset.group;
+    if (!key) return;
+    var map = Object.assign({}, this.data.collapsedGroups);
+    map[key] = false;
+    this.setData({ collapsedGroups: map });
+    this.refresh();
+  }
 }, Actions.createHandlers()));

@@ -16,14 +16,17 @@
     <view class="group-card">
       <view class="group-head" data-group="{{group.key}}" bindtap="toggleGroup">
         <text>{{group.label}}</text>
-        <text class="group-count">{{group.count}}</text>
+        <view class="group-head-right">
+          <text class="group-count">{{group.count}}</text>
+          <text wx:if="{{group.collapsible}}" class="group-caret">{{group.collapsed ? '▸' : '▾'}}</text>
+        </view>
       </view>
       <view class="task-list">
         <block wx:for="{{group.tasks}}" wx:key="id">
           <template is="swipeTaskRow" data="{{...item, deferForId: deferForId, deferDays: deferDays}}" />
         </block>
       </view>
-      <view wx:if="{{group.collapsed}}" class="expand-btn" bindtap="expandDone">
+      <view wx:if="{{group.collapsed}}" class="expand-btn" data-group="{{group.key}}" bindtap="expandGroup">
         展开全部 {{group.count}} 项 ▾
       </view>
     </view>
