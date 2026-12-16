@@ -4,7 +4,8 @@
     "pages/list/list",
     "pages/period/period",
     "pages/me/me",
-    "pages/about/about"
+    "pages/about/about",
+    "pages/open-list/open-list"
   ],
   "window": {
     "navigationBarTitleText": "任务清单",

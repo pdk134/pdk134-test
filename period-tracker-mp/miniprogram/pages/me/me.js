@@ -3,6 +3,7 @@ var Store = require('../../utils/store.js');
 var PeriodCloud = require('../../utils/period-cloud.js');
 var PeriodStore = require('../../utils/period-store.js');
 var Remind = require('../../utils/remind.js');
+var Share = require('../../utils/share.js');
 
 Page({
   data: {
@@ -15,6 +16,14 @@ Page({
     cloudReady: false,
     remindEnabled: true,
     remindHint: ''
+  },
+
+  onShareAppMessage: function (res) {
+    return Share.appMessage('me', res && res.from);
+  },
+
+  onShareTimeline: function () {
+    return Share.timeline('me');
   },
 
   onLoad: function () {

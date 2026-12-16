@@ -1,6 +1,7 @@
 var Store = require('../../utils/store.js');
 var Cloud = require('../../utils/cloud.js');
 var Actions = require('../../utils/actions.js');
+var Share = require('../../utils/share.js');
 
 var DEFS = [
   { key: 'overdue', label: '⏰ 已逾期' },
@@ -18,6 +19,14 @@ Page(Object.assign({
     groups: [], collapsedGroups: { done: true },
     swipeOpenPath: '', deferForId: '', deferDays: 1,
     editorVisible: false, editorTask: null, editorDate: '', selectedDate: ''
+  },
+
+  onShareAppMessage: function (res) {
+    return Share.appMessage('list', res && res.from);
+  },
+
+  onShareTimeline: function () {
+    return Share.timeline('list');
   },
 
   onLoad: function () {

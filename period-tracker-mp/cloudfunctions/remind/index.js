@@ -6,16 +6,17 @@ const _ = db.command;
 
 /* ===================== 配置区（按后台模板改这里） ===================== */
 // mp.weixin.qq.com → 功能 → 订阅消息 → 我的模板 →「日程提醒」（一次性订阅）
-const TEMPLATE_ID = 'EPvaF7BUcvy5Pg5bseZBDFLWE2jxNaMNYUz70YrfJsw';
+const TEMPLATE_ID = 'EPvaF7BUcvy5Pg5bseZBDJgtReOba0EMGvssnkkaoA8';
 const COLLECTION = 'tasks';
 const LOG_COLLECTION = 'remind_log';   // 每次运行的发送记录，排查问题时查这里
 const LOG_KEEP_DAYS = 90;             // 日志保留天数，更早的自动清理
 // 每天 8:00 扫描的天数偏移：0 = 今天到期，1 = 明天到期。只处理「没设具体时间」的任务。
 const REMIND_DAYS = [0, 1];
 const REMIND_HOUR = 8;                 // 每日汇总的整点；也是 time 字段缺时间时的兜底显示
-const PAGE = 'pages/list/list';       // 点通知打开清单页
-// 开发阶段先用 developer，未发布正式版时也能下发；小程序发布后改回 formal
-const MINIPROGRAM_STATE = 'developer';   // 开发版 developer / 体验版 trial / 正式版 formal
+// 订阅消息不能跳 tabBar 页，先进入非 tabBar 落地页，再自动切到清单页
+const PAGE = 'pages/open-list/open-list?from=remind';
+// 线上必须发 formal；developer 会让正式用户点击通知时提示开发版过期
+const MINIPROGRAM_STATE = 'formal';      // 开发版 developer / 体验版 trial / 正式版 formal
 
 // 只使用模板里的两个字段：日程时间 / 提醒内容（见 LABEL_RULES）。
 // 「日程标题」不填，模板里留空即可；等后台把模板改成两字段后代码无需再动。

@@ -2,6 +2,7 @@ var Store = require('../../utils/store.js');
 var Cloud = require('../../utils/cloud.js');
 var Actions = require('../../utils/actions.js');
 var Remind = require('../../utils/remind.js');
+var Share = require('../../utils/share.js');
 
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -23,6 +24,14 @@ Page(Object.assign({
     deferForId: '', deferDays: 1,
     editorVisible: false, editorTask: null, editorDate: '',
     quickEditingId: ''
+  },
+
+  onShareAppMessage: function (res) {
+    return Share.appMessage('calendar', res && res.from);
+  },
+
+  onShareTimeline: function () {
+    return Share.timeline('calendar');
   },
 
   onLoad: function () {

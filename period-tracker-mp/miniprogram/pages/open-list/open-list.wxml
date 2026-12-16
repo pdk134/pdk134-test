@@ -1,0 +1,8 @@
+<view class="page {{theme === 'dark' ? 'theme-dark' : ''}}">
+  <view class="panel-card open-card">
+    <view class="open-icon">⏰</view>
+    <view class="open-title">正在打开待办清单…</view>
+    <view class="open-desc">如果没有自动跳转，可以点下面的按钮。</view>
+    <button class="action-btn" bindtap="openList">打开待办清单</button>
+  </view>
+</view>

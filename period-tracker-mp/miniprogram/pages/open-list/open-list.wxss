@@ -1,0 +1,23 @@
+.open-card {
+  margin-top: 120rpx;
+  text-align: center;
+}
+
+.open-icon {
+  font-size: 88rpx;
+  line-height: 1.2;
+  margin-bottom: 20rpx;
+}
+
+.open-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.open-desc {
+  font-size: 26rpx;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin-bottom: 32rpx;
+}

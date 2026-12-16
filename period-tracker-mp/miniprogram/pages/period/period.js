@@ -5,6 +5,7 @@
 
 var Store = require('../../utils/period-store.js');
 var Cloud = require('../../utils/period-cloud.js');
+var Share = require('../../utils/share.js');
 
 function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
@@ -31,6 +32,14 @@ Page({
     nextTitle: '🔮 下次经期预测', nextDate: '暂无数据',
     nextSub: '记录至少一次经期后，即可生成预测',
     bars: [], history: [], chartEmpty: '记录 2 次以上经期后显示图表'
+  },
+
+  onShareAppMessage: function (res) {
+    return Share.appMessage('period', res && res.from);
+  },
+
+  onShareTimeline: function () {
+    return Share.timeline('period');
   },
 
   onLoad: function () {

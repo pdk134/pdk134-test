@@ -1,4 +1,5 @@
 var CFG = require('../../config.js');
+var Share = require('../../utils/share.js');
 
 var FEATURES = [
   { icon: '🗓️', title: '日历', sub: '按月查看每天的任务安排，点一下日期就能快速添加' },
@@ -31,6 +32,14 @@ Page({
     features: FEATURES,
     faqs: FAQS,
     activeIndex: -1
+  },
+
+  onShareAppMessage: function (res) {
+    return Share.appMessage('about', res && res.from);
+  },
+
+  onShareTimeline: function () {
+    return Share.timeline('about');
   },
 
   onLoad: function () {
