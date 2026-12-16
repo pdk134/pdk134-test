@@ -30,6 +30,30 @@ function dayKey() {
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
 
+/** develop / trial / release，发给云函数用于记录提醒点击后应跳哪个版本 */
+function currentEnvVersion() {
+  try {
+    var info = wx.getAccountInfoSync();
+    return (info && info.miniProgram && info.miniProgram.envVersion) || 'release';
+  } catch (e) {
+    return 'release';
+  }
+}
+
+/** 订阅授权成功后记录当前版本；云函数发提醒时按这个版本自适应跳转 */
+function saveSubscribeState() {
+  if (!wx.cloud || !wx.cloud.callFunction) return Promise.resolve(false);
+  return wx.cloud.callFunction({
+    name: 'remind',
+    data: { action: 'saveState', envVersion: currentEnvVersion() }
+  }).then(function () {
+    return true;
+  }).catch(function (e) {
+    console.warn('[remind] 记录订阅版本失败', e);
+    return false;
+  });
+}
+
 /**
  * 一次性订阅：一次授权只能收一条提醒，额度用完微信就直接拒发。
  * 所以除了新建任务，用户点日期、完成/推迟/编辑任务等操作时也顺手补一次额度。
@@ -64,8 +88,10 @@ function ensureAuth(force) {
     success: function (res) {
       var s = readState();
       var r = res && res[CFG.REMIND_TMPL_ID];
-      if (r === 'accept') s.accepted = (s.accepted || 0) + 1;
-      else if (r === 'ban') s.blocked = true;
+      if (r === 'accept') {
+        s.accepted = (s.accepted || 0) + 1;
+        saveSubscribeState();
+      } else if (r === 'ban') s.blocked = true;
       else s.denied = (s.denied || 0) + 1;
       writeState(s);
       if (r !== 'accept') console.warn('[remind] 未获得订阅授权', r);

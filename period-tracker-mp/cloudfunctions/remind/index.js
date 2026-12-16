@@ -6,17 +6,20 @@ const _ = db.command;
 
 /* ===================== 配置区（按后台模板改这里） ===================== */
 // mp.weixin.qq.com → 功能 → 订阅消息 → 我的模板 →「日程提醒」（一次性订阅）
-const TEMPLATE_ID = 'EPvaF7BUcvy5Pg5bseZBDJgtReOba0EMGvssnkkaoA8';
+const TEMPLATE_ID = 'EPvaF7BUcvy5Pg5bseZBDFLWE2jxNaMNYUz70YrfJsw';
 const COLLECTION = 'tasks';
 const LOG_COLLECTION = 'remind_log';   // 每次运行的发送记录，排查问题时查这里
+const STATE_COLLECTION = 'remind_state'; // 每个用户授权订阅时的版本，用于自适应跳转
 const LOG_KEEP_DAYS = 90;             // 日志保留天数，更早的自动清理
 // 每天 8:00 扫描的天数偏移：0 = 今天到期，1 = 明天到期。只处理「没设具体时间」的任务。
 const REMIND_DAYS = [0, 1];
 const REMIND_HOUR = 8;                 // 每日汇总的整点；也是 time 字段缺时间时的兜底显示
 // 订阅消息不能跳 tabBar 页，先进入非 tabBar 落地页，再自动切到清单页
 const PAGE = 'pages/open-list/open-list?from=remind';
-// 线上必须发 formal；developer 会让正式用户点击通知时提示开发版过期
-const MINIPROGRAM_STATE = 'formal';      // 开发版 developer / 体验版 trial / 正式版 formal
+// 默认跳正式版；用户在开发/体验版授权后会自动记录并按授权版本跳转
+const DEFAULT_MINIPROGRAM_STATE = 'formal';
+// 如需临时强制所有提醒都跳某个版本，可改成 'trial' / 'developer' / 'formal'
+const FORCE_MINIPROGRAM_STATE = '';
 
 // 只使用模板里的两个字段：日程时间 / 提醒内容（见 LABEL_RULES）。
 // 「日程标题」不填，模板里留空即可；等后台把模板改成两字段后代码无需再动。
@@ -240,12 +243,90 @@ function buildData(fields, values) {
   return data;
 }
 
+/** 把微信环境版本值统一成订阅消息可识别的 miniprogramState */
+function normalizeMiniprogramState(v) {
+  var s = String(v || '').toLowerCase();
+  if (s === 'develop' || s === 'developer') return 'developer';
+  if (s === 'trial') return 'trial';
+  if (s === 'release' || s === 'formal') return 'formal';
+  return DEFAULT_MINIPROGRAM_STATE;
+}
+
+/** 状态集合不存在时自动创建，已存在则直接使用 */
+async function ensureStateCollection() {
+  try {
+    await db.collection(STATE_COLLECTION).limit(1).get();
+    return true;
+  } catch (e) {
+    var code = e && (e.errCode || e.errcode);
+    var msg = String((e && (e.errMsg || e.errmsg || e.message)) || e);
+    if (code === -502005 || /collection.*not.*exist|DATABASE_COLLECTION_NOT_EXIST/i.test(msg)) {
+      try {
+        await db.createCollection(STATE_COLLECTION);
+        return true;
+      } catch (e2) {
+        console.warn('[remind] 创建状态集合失败', e2 && (e2.errMsg || e2.message));
+        return false;
+      }
+    }
+    console.warn('[remind] 读取状态集合失败', msg);
+    return false;
+  }
+}
+
+/** 客户端授权成功后调用，记录该用户是在哪个版本订阅的 */
+async function saveRemindState(event, openid) {
+  if (!openid) return { ok: false, reason: '缺少 openid' };
+  if (!await ensureStateCollection()) return { ok: false, reason: '状态集合不可用' };
+
+  var state = normalizeMiniprogramState(
+    (event && (event.envVersion || event.miniprogramState)) || 'release'
+  );
+  var doc = {
+    key: 'profile',
+    envVersion: String((event && event.envVersion) || ''),
+    miniprogramState: state,
+    updatedAt: Date.now()
+  };
+
+  try {
+    var r = await db.collection(STATE_COLLECTION)
+      .where({ _openid: openid, key: 'profile' })
+      .limit(1).get();
+    var old = (r.data || [])[0];
+    if (old && old._id) {
+      await db.collection(STATE_COLLECTION).doc(old._id).update({ data: doc });
+    } else {
+      await db.collection(STATE_COLLECTION).add({ data: Object.assign({ _openid: openid }, doc) });
+    }
+    return { ok: true, miniprogramState: state };
+  } catch (e) {
+    return { ok: false, reason: String((e && (e.errMsg || e.message)) || e) };
+  }
+}
+
+/** 发送提醒时读取用户的订阅版本；没有记录则默认 formal */
+async function getMiniprogramState(openid) {
+  if (FORCE_MINIPROGRAM_STATE) return normalizeMiniprogramState(FORCE_MINIPROGRAM_STATE);
+  if (!openid) return DEFAULT_MINIPROGRAM_STATE;
+  try {
+    var r = await db.collection(STATE_COLLECTION)
+      .where({ _openid: openid, key: 'profile' })
+      .limit(1).get();
+    var row = (r.data || [])[0];
+    if (!row) return DEFAULT_MINIPROGRAM_STATE;
+    return normalizeMiniprogramState(row.miniprogramState || row.envVersion);
+  } catch (e) {
+    return DEFAULT_MINIPROGRAM_STATE;
+  }
+}
+
 /**
  * 按模板字段发一条订阅消息。
  * 字段识别不出来就直接失败并给出原因，不再猜字段名重试——
  * 猜错会把标题和内容填反，比不发更糟，也不容易发现。
  */
-async function sendOnce(openid, target, baseValues, timeHM) {
+async function sendOnce(openid, target, baseValues, timeHM, miniprogramState) {
   var fields = await getFields();
   if (!fields) {
     return {
@@ -254,16 +335,18 @@ async function sendOnce(openid, target, baseValues, timeHM) {
     };
   }
   var values = Object.assign({}, baseValues, { due: dueValue(fields.due, target, timeHM) });
+  var state = miniprogramState ? normalizeMiniprogramState(miniprogramState)
+    : await getMiniprogramState(openid);
   try {
     await cloud.openapi.subscribeMessage.send({
       touser: openid,
       templateId: TEMPLATE_ID,
       page: PAGE,
-      miniprogramState: MINIPROGRAM_STATE,
+      miniprogramState: state,
       lang: 'zh_CN',
       data: buildData(fields, values)
     });
-    return { ok: true, fields: fields };
+    return { ok: true, fields: fields, miniprogramState: state };
   } catch (e) {
     var code = e && (e.errCode || e.errcode);
     var msg = String((e && (e.errMsg || e.errmsg)) || '');
@@ -287,6 +370,10 @@ async function sendOnce(openid, target, baseValues, timeHM) {
  * 在云开发控制台传 { "dryRun": true } 只扫描不发送；{ "forceDaily": true } 强制跑一次汇总。
  */
 exports.main = async (event) => {
+  if (event && event.action === 'saveState') {
+    var ctx = cloud.getWXContext();
+    return saveRemindState(event, ctx && ctx.OPENID);
+  }
   var now = beijingDate(0);
   var minute = beijingMinute(now);
   var dry = !!(event && event.dryRun);
@@ -329,8 +416,9 @@ exports.main = async (event) => {
       var valuesA = {
         tip: buildTip(listA.map(function (x) { return x.title; }), [])
       };
+      var stateA = await getMiniprogramState(oidA);
       var rA = await sendOnce(
-        oidA, String(firstA.due_date || '').slice(0, 10), valuesA, timeA
+        oidA, String(firstA.due_date || '').slice(0, 10), valuesA, timeA, stateA
       );
       var reasonA = rA.ok ? '' : hintReason(rA.reason);
       if (rA.ok) {
@@ -345,7 +433,8 @@ exports.main = async (event) => {
         taskIds: listA.map(function (x) { return x.id || x._id; }),
         target: firstA.due_date, time: timeA, count: listA.length,
         tip: valuesA.tip,
-        ok: rA.ok, reason: reasonA, fields: rA.ok ? rA.fields : null
+        ok: rA.ok, reason: reasonA, fields: rA.ok ? rA.fields : null,
+        miniprogramState: stateA
       }) || summary.logError;
     }
   }
@@ -399,7 +488,8 @@ exports.main = async (event) => {
             g.tomorrow.map(function (x) { return x.title; })
           )
         };
-        var r = await sendOnce(oid, primaryDate, values, '');
+        var state = await getMiniprogramState(oid);
+        var r = await sendOnce(oid, primaryDate, values, '', state);
         var reason = r.ok ? '' : hintReason(r.reason);
         if (r.ok) {
           daily.sent++;
@@ -418,7 +508,8 @@ exports.main = async (event) => {
           tip: values.tip,
           ok: r.ok,
           reason: reason,
-          fields: r.ok ? r.fields : null
+          fields: r.ok ? r.fields : null,
+          miniprogramState: state
         }) || summary.logError;
       }
     }

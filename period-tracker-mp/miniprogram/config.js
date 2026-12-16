@@ -20,6 +20,7 @@
  *   3) 云开发控制台 → 数据库 → 新建集合 tasks 和 period_data，
  *      两个都把权限选「仅创建者可读写」；
  *      再建一个 remind_log，用来存提醒发送记录（由云函数写入，客户端无需读）；
+ *      remind_state 集合会在提醒云函数里自动创建，用来记录订阅版本；
  *   4) 可选：右键 cloudfunctions/login → 上传并部署，用于显示 openid；
  *   5) 要用提醒：右键 cloudfunctions/remind →「上传并部署：云端安装依赖」，
  *      config.json 里的定时触发器（每分钟）会随之上传，上传后确认触发器已生效。
@@ -50,8 +51,9 @@ const CFG = {
   // 模板 ID 来自：mp.weixin.qq.com → 功能 → 订阅消息 → 我的模板；每个小程序唯一
   // 设了具体时间的任务按 remind_at 到点提醒；没设时间的任务每天 8:00 汇总当天+次日。
   // 定时频率、模板字段名、日志集合等配置在 cloudfunctions/remind/index.js 顶部，
-  // 触发器在 cloudfunctions/remind/config.json；发送记录写入云数据库 remind_log 集合
-  REMIND_TMPL_ID: 'EPvaF7BUcvy5Pg5bseZBDJgtReOba0EMGvssnkkaoA8'
+  // 触发器在 cloudfunctions/remind/config.json；发送记录写入云数据库 remind_log 集合。
+  // 点击提醒后跳开发版/体验版/正式版，会按用户授权订阅时的版本自动选择。
+  REMIND_TMPL_ID: 'EPvaF7BUcvy5Pg5bseZBDFLWE2jxNaMNYUz70YrfJsw'
 };
 
 module.exports = CFG;
