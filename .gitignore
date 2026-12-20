@@ -1,1 +1,17 @@
 .aider*
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Models and large data
+*.pth
+*.pt
+*.onnx
+*.safetensors
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+data/
+studying/data/
