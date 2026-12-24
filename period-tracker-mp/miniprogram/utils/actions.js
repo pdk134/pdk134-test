@@ -1,6 +1,6 @@
 /* =========================================================
  * 任务行公共交互（日历页 / 清单页复用）
- * 页面需要实现 refresh()，并混入 createHandlers() 提供的左滑、推迟与编辑处理
+ * 页面需要实现 refresh()，并混入 createHandlers() 提供的左滑与编辑处理
  * ========================================================= */
 var Store = require('./store.js');
 var Cloud = require('./cloud.js');
@@ -26,12 +26,9 @@ function vm(t) {
     var doneLabel = fmtCompleted(t.completed_at);
     if (doneLabel) tags.push({ text: '完成 ' + doneLabel, type: 'done' });
   }
-  var bits = [];
-  if (t.original_due_date && t.original_due_date !== t.due_date) {
-    bits.push('原定 ' + fmtCN(t.original_due_date));
+  if (t.due_date !== today && t.status === 'todo') {
+    tags.push({ text: fmtCN(t.due_date), type: 'due' });
   }
-  if (t.defer_count > 0) bits.push('推迟' + t.defer_count + '次');
-  if (bits.length) tags.push({ text: bits.join(' · '), type: 'defer' });
   if (t.due_time) {
     var label = t.due_time;
     if (t.remind_before > 0) {
@@ -39,8 +36,8 @@ function vm(t) {
     }
     tags.push({ text: label, type: 'time' });
   }
-  if (t.due_date !== today && t.status === 'todo') {
-    tags.push({ text: fmtCN(t.due_date), type: 'due' });
+  if (t.original_due_date && t.original_due_date !== t.due_date) {
+    tags.push({ text: '原定 ' + fmtCN(t.original_due_date), type: 'defer' });
   }
   var cls = [];
   if (t.status === 'done') cls.push('done');
@@ -58,7 +55,7 @@ function change(ctx) {
 }
 
 /* ---------------- 左滑任务行（日历页 / 清单页） ---------------- */
-var SWIPE_WIDTH_RPX = 390;   // 三个操作按钮，各 130rpx
+var SWIPE_WIDTH_RPX = 260;   // 两个操作按钮，各 130rpx
 
 function swipeMax() {
   var w = 375;
@@ -79,8 +76,6 @@ function closeRow(ctx, path) {
   d[path] = 0;
   d[movingPath(path)] = false;
   d.swipeOpenPath = '';
-  d.deferForId = '';
-  d.deferDays = 1;
   ctx.setData(d);
 }
 
@@ -120,12 +115,8 @@ function createHandlers() {
       var max = swipeMax(), open = s.lastX < -max / 2, d = {};
       if (s.moved && !s.ignore) {
         var prev = this.data.swipeOpenPath;
-        if (prev && prev !== s.path) {
-          d[prev] = 0;
-          d.deferForId = ''; d.deferDays = 1;
-        }
+        if (prev && prev !== s.path) d[prev] = 0;
         d.swipeOpenPath = open ? s.path : '';
-        if (!open) { d.deferForId = ''; d.deferDays = 1; }
       }
       d[s.path] = open ? -max : 0;
       d[movingPath(s.path)] = false;
@@ -158,18 +149,12 @@ function createHandlers() {
       Remind.ensureAuth();
     },
 
-    /** 左滑 → 编辑：收起行，把任务回填到页面下方的快速输入框（即新建时的状态） */
+    /** 左滑 → 编辑：收起行，打开完整编辑弹窗（可改内容/日期/时间/提醒） */
     onSwipeEdit: function (e) {
       var ds = e.currentTarget.dataset;
       if (!Store.get(ds.id)) return;
       closeRow(this, ds.path);
-      this.startQuickEdit(ds.id);
-    },
-
-    onSwipeDefer: function (e) {
-      var ds = e.currentTarget.dataset;
-      if (!Store.get(ds.id)) return;
-      this.setData({ deferForId: ds.id, deferDays: 1 });
+      this.openEditor(ds.id);
     },
 
     onSwipeDelete: function (e) {
@@ -187,30 +172,6 @@ function createHandlers() {
       });
     },
 
-    onDeferDaysInput: function (e) {
-      var v = String(e.detail.value || '').replace(/[^\d]/g, '').slice(0, 3);
-      this.setData({ deferDays: v });
-    },
-    onDeferMinus: function () {
-      this.setData({ deferDays: Math.max(1, (Number(this.data.deferDays) || 1) - 1) });
-    },
-    onDeferPlus: function () {
-      this.setData({ deferDays: Math.min(365, (Number(this.data.deferDays) || 1) + 1) });
-    },
-    onDeferCancel: function () {
-      this.setData({ deferForId: '', deferDays: 1 });
-    },
-    onDeferConfirm: function (e) {
-      var n = Math.max(1, Math.min(365, Number(this.data.deferDays) || 1));
-      var t = Store.get(this.data.deferForId);
-      if (!t) { this.onDeferCancel(); return; }
-      Store.deferTo(t.id, Store.fmtDate(Store.addDays(Store.parseDate(t.due_date), n)));
-      closeRow(this, e.currentTarget.dataset.path);
-      wx.showToast({ title: '已推迟 ' + n + ' 天', icon: 'none', duration: 1200 });
-      change(this);
-      Remind.ensureAuth();
-    },
-
     noop: function () {},
 
     onRowTap: function (e) { this.onMore(e); },
@@ -223,21 +184,16 @@ function createHandlers() {
       wx.showActionSheet({
         itemList: [
           t.status === 'done' ? '↩︎ 取消完成' : '✓ 标记完成',
-          '推迟 1 天', '推迟 3 天', '推迟 7 天', '编辑', '删除'
+          '编辑', '删除'
         ],
         success: function (res) {
           var i = res.tapIndex;
           if (i === 0) {
             Store.setDone(id, t.status !== 'done');
             change(self);
-          } else if (i >= 1 && i <= 3) {
-            var n = i === 1 ? 1 : i === 3 ? 3 : 7;
-            Store.deferTo(id, Store.fmtDate(Store.addDays(Store.parseDate(t.due_date), n)));
-            wx.showToast({ title: '已推迟 ' + n + ' 天', icon: 'none', duration: 1200 });
-            change(self);
-          } else if (i === 4) {
-            self.startQuickEdit(id);
-          } else if (i === 5) {
+          } else if (i === 1) {
+            self.openEditor(id);
+          } else if (i === 2) {
             wx.showModal({
               title: '删除任务', content: '确定删除「' + t.title + '」？',
               success: function (r) {
@@ -253,12 +209,13 @@ function createHandlers() {
       });
     },
 
-    /* 弹窗仅用于新建：新建需要日期/时间/提醒，编辑直接回填页面的快速输入框 */
-    openEditor: function () {
+    /** 打开编辑弹窗：传 id 编辑已有任务，不传则新建 */
+    openEditor: function (id) {
+      var t = id ? Store.get(id) : null;
       this.setData({
         editorVisible: true,
-        editorTask: null,
-        editorDate: this.data.selectedDate || Store.todayStr()
+        editorTask: t || null,
+        editorDate: t ? t.due_date : (this.data.selectedDate || Store.todayStr())
       });
     },
 
@@ -266,12 +223,22 @@ function createHandlers() {
       this.setData({ editorVisible: false, editorTask: null });
     },
 
-    /** 弹窗只用于新建；编辑回填页面的快速输入框，不经过这里 */
+    /** 编辑保存走 patch，新建走 create */
     onEditorConfirm: function (e) {
       var d = e.detail || {};
-      Store.create({ title: d.title, note: d.note, due: d.due, time: d.time || '', before: d.before || 0 });
+      var fields = {
+        title: d.title, due: d.due,
+        time: d.time || '', before: d.before || 0
+      };
+      var t = this.data.editorTask;
+      if (t && Store.get(t.id)) {
+        Store.patch(t.id, fields);
+        wx.showToast({ title: '已保存', icon: 'none', duration: 1200 });
+      } else {
+        Store.create(fields);
+        wx.showToast({ title: '已添加', icon: 'none', duration: 1200 });
+      }
       this.setData({ editorVisible: false, editorTask: null });
-      wx.showToast({ title: '已添加', icon: 'none', duration: 1200 });
       change(this);
       Remind.ensureAuth();
     }

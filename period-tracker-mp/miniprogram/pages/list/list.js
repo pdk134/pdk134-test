@@ -17,7 +17,7 @@ Page(Object.assign({
     theme: 'light',
     statTodo: 0, statDone: 0, statRate: '–', headerSub: '',
     groups: [], collapsedGroups: { done: true },
-    swipeOpenPath: '', deferForId: '', deferDays: 1,
+    swipeOpenPath: '',
     editorVisible: false, editorTask: null, editorDate: '', selectedDate: ''
   },
 
@@ -40,7 +40,6 @@ Page(Object.assign({
     var t = getApp().globalData.theme;
     if (t !== this.data.theme) this.setData({ theme: t });
     if (Cloud.state().cloudReady) Cloud.pull(true);
-    this.setData({ deferForId: '', deferDays: 1 });
     this.refresh();
   },
 
@@ -94,13 +93,6 @@ Page(Object.assign({
       swipeOpenPath: '',
       selectedDate: today
     });
-  },
-
-  /* 清单页没有快速输入框：记下任务 id，切到日历页后由它回填到新建输入框 */
-  startQuickEdit: function (id) {
-    if (!Store.get(id)) return;
-    getApp().globalData.pendingEditId = id;
-    wx.switchTab({ url: '/pages/calendar/calendar' });
   },
 
   toggleGroup: function (e) {

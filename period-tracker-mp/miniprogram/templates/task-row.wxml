@@ -15,22 +15,9 @@
 <!-- 左滑任务行：日历页 / 清单页共用，事件由 utils/actions.js 提供 -->
 <template name="swipeTaskRow">
   <view class="swipe-wrap">
-    <view wx:if="{{deferForId === id}}" class="defer-pop" data-path="{{path}}">
-      <view class="defer-stepper">
-        <view class="step-btn {{deferDays <= 1 ? 'off' : ''}}" catchtap="onDeferMinus">−</view>
-        <input class="step-input" type="number" value="{{deferDays}}" bindinput="onDeferDaysInput" />
-        <text class="step-unit">天</text>
-        <view class="step-btn" catchtap="onDeferPlus">＋</view>
-      </view>
-      <view class="defer-actions">
-        <view class="defer-btn ok" data-path="{{path}}" catchtap="onDeferConfirm">确定</view>
-        <view class="defer-btn ghost" catchtap="onDeferCancel">取消</view>
-      </view>
-    </view>
     <view class="swipe-clip">
       <view class="swipe-actions">
         <view class="swipe-btn edit" data-id="{{id}}" data-path="{{path}}" catchtap="onSwipeEdit">编辑</view>
-        <view class="swipe-btn defer" data-id="{{id}}" data-path="{{path}}" catchtap="onSwipeDefer">推迟</view>
         <view class="swipe-btn del" data-id="{{id}}" data-path="{{path}}" catchtap="onSwipeDelete">删除</view>
       </view>
       <view class="swipe-content {{moving ? '' : 'anim'}}" style="transform: translateX({{x}}px);"

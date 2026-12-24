@@ -32,26 +32,22 @@
     </view>
     <view wx:if="{{dayCount}}" class="day-meta">
       <view class="day-count">{{dayCount}}</view>
-      <view class="swipe-tip">← 左滑任务可编辑、推迟或删除</view>
+      <view class="swipe-tip">← 左滑任务可编辑或删除</view>
     </view>
     <view class="task-list">
       <block wx:for="{{dayTasks}}" wx:key="id">
-        <template is="swipeTaskRow" data="{{...item, deferForId: deferForId, deferDays: deferDays}}" />
+        <template is="swipeTaskRow" data="{{...item}}" />
       </block>
       <view wx:if="{{dayTasks.length === 0}}" class="empty-hint">这一天还没有任务</view>
     </view>
-    <view class="quick-add {{quickEditingId ? 'editing' : ''}}">
+    <view class="quick-add">
       <input class="quick-input" value="{{quickValue}}"
-             placeholder="{{quickEditingId ? '改完点 ✓ 保存' : '添加这一天的待办，回车/点＋'}}"
+             placeholder="添加这一天的待办，回车/点＋"
              confirm-type="done" bindinput="onQuickInput" bindconfirm="quickAdd" />
       <picker mode="time" value="{{quickTime || '09:00'}}" bindchange="onQuickTime">
         <view class="quick-time {{quickTime ? '' : 'empty'}}">{{quickTime || '设时间'}}</view>
       </picker>
-      <view class="add-btn" bindtap="quickAdd">{{quickEditingId ? '✓' : '＋'}}</view>
-    </view>
-    <view wx:if="{{quickEditingId}}" class="quick-editing">
-      <text class="quick-editing-tip">正在编辑这条任务，改完点 ✓ 保存</text>
-      <text class="quick-editing-cancel" bindtap="cancelQuickEdit">取消编辑</text>
+      <view class="add-btn" bindtap="quickAdd">＋</view>
     </view>
     <view wx:if="{{quickTime}}" class="quick-before">
       <picker range="{{beforeLabels}}" value="{{beforeIndex}}" bindchange="onQuickBefore">
@@ -64,4 +60,4 @@
 </view>
 
 <task-editor visible="{{editorVisible}}" task="{{editorTask}}" default-date="{{editorDate}}"
-             bind:confirm="onEditorConfirm" bind:cancel="onEditorCancel" />
+             theme="{{theme}}" bind:confirm="onEditorConfirm" bind:cancel="onEditorCancel" />

@@ -5,8 +5,7 @@ App({
     cloudReady: false,
     cloudError: '',
     openid: '',
-    theme: 'light',
-    pendingEditId: ''   // 清单页点编辑 → 切到日历页后要回填的任务
+    theme: 'light'
   },
 
   onLaunch: function () {

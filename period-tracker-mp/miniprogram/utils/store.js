@@ -123,12 +123,18 @@ function create(fields) {
   tasks[t.id] = t; pending[t.id] = true; persist();
   return t;
 }
+/** 改动到期日：首次改期记下原定日期，不统计推迟次数、不改完成状态 */
+function applyDue(t, next) {
+  if (next === t.due_date) return;
+  if (!t.original_due_date) t.original_due_date = t.due_date;
+  t.due_date = next;
+}
 function patch(id, changes) {
   var t = tasks[id]; if (!t) return null;
   changes = changes || {};
   if (typeof changes.title === 'string' && changes.title.trim()) t.title = changes.title.trim().slice(0, 200);
   if (typeof changes.note === 'string') t.note = changes.note.trim().slice(0, 2000);
-  if (changes.due) t.due_date = normDate(changes.due);
+  if (changes.due) applyDue(t, normDate(changes.due));
   if (typeof changes.time === 'string') t.due_time = normTime(changes.time);
   if (typeof changes.before === 'number' && isFinite(changes.before)) {
     t.remind_before = Math.max(0, Math.min(1440, Math.round(changes.before)));
@@ -143,16 +149,10 @@ function setDone(id, done) {
   t.completed_at = done ? nowISO() : null;
   touch(t); return t;
 }
+/** 兼容旧调用：改期就是改到期日 */
 function deferTo(id, dateStr) {
   var t = tasks[id]; if (!t || t.deleted_at) return null;
-  var next = normDate(dateStr);
-  if (next === t.due_date) return t;
-  if (!t.original_due_date) t.original_due_date = t.due_date;
-  t.due_date = next;
-  t.remind_at = calcRemindAt(t.due_date, t.due_time, t.remind_before);
-  t.defer_count = (t.defer_count || 0) + 1;
-  if (t.status === 'done') { t.status = 'todo'; t.completed_at = null; }
-  touch(t); return t;
+  return patch(id, { due: dateStr });
 }
 function softDelete(id) {
   var t = tasks[id]; if (!t) return null;

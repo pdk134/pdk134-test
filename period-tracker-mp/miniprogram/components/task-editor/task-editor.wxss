@@ -1,1 +1,19 @@
-/* 组件复用 app.wxss 的全局类（styleIsolation: apply-shared），这里留空 */
+/* 组件在 .page 之外，继承不到页面上的主题变量，这里在弹层根节点自给一份 */
+.modal-mask {
+  --card: #ffffff;
+  --text: #22333a;
+  --text-secondary: #7b9099;
+  --border: #e3eeeb;
+  --primary: #2f9e8f;
+  --primary-light: #e7f5f1;
+  --input-bg: #f7fbfa;
+}
+.modal-mask.theme-dark {
+  --card: #17292a;
+  --text: #e2ecea;
+  --text-secondary: #8aa0a6;
+  --border: #24403d;
+  --primary: #3ab5a3;
+  --primary-light: #23413c;
+  --input-bg: #1d3232;
+}
