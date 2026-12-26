@@ -7,6 +7,11 @@ var Share = require('../../utils/share.js');
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 function pad2(n) { return n < 10 ? '0' + n : String(n); }
+/* 北京时间（UTC+8），与云函数 beijingDate() 对齐 */
+function beijingNow() { return new Date(Date.now() + 8 * 3600 * 1000); }
+function beijingDateStr(d) {
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
 
 Page(Object.assign({
   data: {
@@ -21,7 +26,8 @@ Page(Object.assign({
     beforeLabels: ['到点提醒', '提前 5 分钟', '提前 10 分钟', '提前 15 分钟', '提前 30 分钟', '提前 1 小时', '提前 2 小时', '提前 1 天'],
     beforeIndex: 0,
     swipeOpenPath: '',
-    editorVisible: false, editorTask: null, editorDate: ''
+    editorVisible: false, editorTask: null, editorDate: '',
+    askTimeVisible: false, askTimeTitle: '', askTimeValue: ''
   },
 
   onShareAppMessage: function (res) {
@@ -154,19 +160,56 @@ Page(Object.assign({
   onQuickTime: function (e) { this.setData({ quickTime: e.detail.value }); },
   onQuickBefore: function (e) { this.setData({ beforeIndex: Number(e.detail.value) || 0 }); },
 
-  /* ＋ / 回车：给选中日期快速新建一条待办 */
-  quickAdd: function () {
-    var v = (this.data.quickValue || '').trim();
-    if (!v) return;
-    var tm = this.data.quickTime;
-    var before = this.data.beforeValues[this.data.beforeIndex] || 0;
-    Store.create({ title: v, due: this.data.selectedDate, time: tm, before: before });
+  /* 真正落库一次新建；forceAuth=true 时跳过节流立刻申请订阅额度（当天即将到点的任务用） */
+  createOne: function (title, due, tm, before, forceAuth) {
+    Store.create({ title: title, due: due, time: tm, before: before });
     this.setData({ quickValue: '', quickTime: '', beforeIndex: 0 });
     wx.showToast({
       title: tm ? '已添加，将按时提醒' : '已添加',
       icon: 'none', duration: 1200
     });
     Actions.change(this);
-    if (this.data.selectedDate >= Store.todayStr()) Remind.ensureAuth();
+    if (due >= Store.todayStr()) Remind.ensureAuth(!!forceAuth);
+  },
+
+  /* ＋ / 回车：给选中日期快速新建一条待办 */
+  quickAdd: function () {
+    var v = (this.data.quickValue || '').trim();
+    if (!v) return;
+    var tm = this.data.quickTime;
+    var before = this.data.beforeValues[this.data.beforeIndex] || 0;
+    // 当天 8 点后新建、又没设具体时间：会错过 8:00 汇总，让用户选个提醒时刻
+    var bj = beijingNow();
+    if (!tm && this.data.selectedDate === beijingDateStr(bj) && bj.getUTCHours() >= 8) {
+      var mins = bj.getUTCHours() * 60 + bj.getUTCMinutes() + 120; // 默认 2 小时后
+      if (mins > 23 * 60 + 59) mins = 23 * 60 + 59;
+      var def = pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60);
+      this._pendingAsk = { title: v, due: this.data.selectedDate };
+      this.setData({
+        askTimeVisible: true,
+        askTimeTitle: v.length > 16 ? v.slice(0, 16) + '…' : v,
+        askTimeValue: def
+      });
+      return;
+    }
+    this.createOne(v, this.data.selectedDate, tm, before);
+  },
+
+  onAskTimeChange: function (e) { this.setData({ askTimeValue: e.detail.value }); },
+  onAskTimeClose: function () { this.setData({ askTimeVisible: false }); },
+  onAskTimeConfirm: function () {
+    var p = this._pendingAsk || {};
+    var hm = this.data.askTimeValue;
+    var bj = beijingNow();
+    var nowMins = bj.getUTCHours() * 60 + bj.getUTCMinutes();
+    var parts = String(hm || '').split(':');
+    var selMins = (Number(parts[0]) || 0) * 60 + (Number(parts[1]) || 0);
+    if (selMins <= nowMins) {
+      wx.showToast({ title: '请选一个晚于现在的时刻', icon: 'none', duration: 1500 });
+      return;
+    }
+    // 用户选的就是提醒时刻本身，用「到点提醒」(before=0)，remind_at = 到期日 + 该时刻
+    this.setData({ askTimeVisible: false });
+    this.createOne(p.title, p.due, hm, 0, true);
   }
 }, Actions.createHandlers()));

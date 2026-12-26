@@ -159,12 +159,17 @@ async function fetchDueTasks(targets) {
   return all;
 }
 
-/** 取出 remind_at 正好等于当前分钟、且未删除的待办 */
+/**
+ * 取出「已到点（remind_at <= 当前分钟）且在最近 24 小时内」的待办。
+ * 不再要求 remind_at 正好等于当前分钟：定时触发器若某一分钟调度延迟或漏跑，
+ * 下一分钟仍能扫到并补发，不会永久错过。
+ */
 async function fetchAtTasks(minute) {
+  var lower = beijingMinute(new Date(Date.now() + (8 - 24) * 3600 * 1000));
   var all = [], skip = 0;
   while (skip < 2000) {
     var r = await db.collection(COLLECTION)
-      .where({ remind_at: minute, status: 'todo' })
+      .where({ remind_at: _.gt(lower).and(_.lte(minute)), status: 'todo' })
       .skip(skip).limit(100).get();
     var rows = r.data || [];
     all = all.concat(rows);
@@ -174,14 +179,31 @@ async function fetchAtTasks(minute) {
   return all;
 }
 
-/** 同一分钟重试时不重复下发；日志集合不存在时返回 false，不阻断发送 */
-async function alreadySent(openid, minute) {
+/** 任务去重键：任务 id + 当时的 remind_at，改过提醒时刻后允许重新提醒 */
+function taskKey(t) {
+  return String(t.id || t._id) + '@' + String(t.remind_at || '');
+}
+
+/** 最近 24 小时已成功提醒过的键，靠 remind_log 去重；日志集合不存在时返回空集，不阻断发送 */
+async function sentKeys() {
+  var cutoff = Date.now() - 24 * 3600 * 1000;
+  var all = [], skip = 0;
   try {
-    var r = await db.collection(LOG_COLLECTION)
-      .where({ type: 'at', openid: openid, remindAt: minute })
-      .limit(1).get();
-    return (r.data || []).length > 0;
-  } catch (e) { return false; }
+    while (skip < 2000) {
+      var r = await db.collection(LOG_COLLECTION)
+        .where({ type: 'at', ok: true, ts: _.gte(cutoff) })
+        .skip(skip).limit(100).get();
+      var rows = r.data || [];
+      all = all.concat(rows);
+      if (rows.length < 100) break;
+      skip += 100;
+    }
+  } catch (e) { return {}; }
+  var set = {};
+  all.forEach(function (row) {
+    (row.keys || []).forEach(function (k) { set[k] = true; });
+  });
+  return set;
 }
 
 /**
@@ -364,9 +386,9 @@ async function sendOnce(openid, target, baseValues, timeHM, miniprogramState) {
 
 /**
  * 每分钟由定时触发器调用：
- *   1) remind_at === 当前北京时间（精确到分钟）的任务，按 openid 合并后到点发一条；
+ *   1) remind_at 已到点（<= 当前北京时间、且在最近 24 小时内）的任务，按 openid 合并后发一条；
  *   2) 仅每天 8:00 对「没设具体时间」的任务做今天 + 明天汇总（原来的行为）。
- * 一次性订阅：用户授权一次只能收一条，额度用完微信会拒发；同一分钟去重靠 remind_log。
+ * 一次性订阅：用户授权一次只能收一条，额度用完微信会拒发；重复提醒靠 remind_log 里已发的键去重。
  * 在云开发控制台传 { "dryRun": true } 只扫描不发送；{ "forceDaily": true } 强制跑一次汇总。
  */
 exports.main = async (event) => {
@@ -391,9 +413,10 @@ exports.main = async (event) => {
     summary.at.error = '查询失败：' + String(e && e.message);
     console.error('[remind] 到点任务查询失败', e);
   }
+  var sent = await sentKeys();
   var atGroups = {};
   atRows.forEach(function (t) {
-    if (t.deleted_at) return;
+    if (t.deleted_at || sent[taskKey(t)]) return;
     var oid = t._openid || t.openid;
     if (!oid) return;
     if (!atGroups[oid]) atGroups[oid] = [];
@@ -406,10 +429,6 @@ exports.main = async (event) => {
   if (!dry) {
     for (var a = 0; a < atOpenids.length; a++) {
       var oidA = atOpenids[a];
-      if (await alreadySent(oidA, minute)) {
-        summary.at.failed.push({ openid: oidA, reason: '本分钟已发过，跳过重复提醒' });
-        continue;
-      }
       var listA = atGroups[oidA];
       var firstA = listA[0];
       var timeA = String(firstA.due_time || '').slice(0, 5);
@@ -431,6 +450,7 @@ exports.main = async (event) => {
       summary.logError = await writeLog({
         type: 'at', openid: oidA, remindAt: minute,
         taskIds: listA.map(function (x) { return x.id || x._id; }),
+        keys: listA.map(taskKey),
         target: firstA.due_date, time: timeA, count: listA.length,
         tip: valuesA.tip,
         ok: rA.ok, reason: reasonA, fields: rA.ok ? rA.fields : null,

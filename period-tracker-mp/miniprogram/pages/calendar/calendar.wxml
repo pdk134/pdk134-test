@@ -57,6 +57,23 @@
     </view>
   </view>
 
+  <!-- 当天 8 点后新建、且没填具体时间：让用户选一个提醒时刻 -->
+  <view wx:if="{{askTimeVisible}}" class="modal-mask" bindtap="onAskTimeClose">
+    <view class="modal" catchtap="noop">
+      <view class="modal-title">给「{{askTimeTitle}}」设个提醒时间？</view>
+      <view class="form-field">
+        <text class="label">今天已过 8 点，选个时刻就能准点提醒你</text>
+        <picker mode="time" value="{{askTimeValue}}" bindchange="onAskTimeChange">
+          <view class="form-input" style="line-height: 76rpx;">{{askTimeValue}}</view>
+        </picker>
+      </view>
+      <view class="form-actions">
+        <view class="modal-btn ghost" bindtap="onAskTimeClose">取消</view>
+        <view class="modal-btn primary" bindtap="onAskTimeConfirm">就这个时间</view>
+      </view>
+    </view>
+  </view>
+
 </view>
 
 <task-editor visible="{{editorVisible}}" task="{{editorTask}}" default-date="{{editorDate}}"
